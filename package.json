@@ -1,6 +1,5 @@
 {
-  "name": "mosaic-social-asset-generator",
-  "description": "Generate on-brand social media assets for Mosaic Social's platforms",
+  "name": "figma-make-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",

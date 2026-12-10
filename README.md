@@ -1,33 +1,13 @@
-# Mosaic Social Brand Asset Generator
+# Figma Make and Code Layers files
 
-A web application for generating on-brand social media assets for Mosaic Social's platforms (LinkedIn, Instagram, Facebook, X).
+This directory contains scripts, configuration, and generated files that Figma
+Make and Code Layers use to install dependencies, run your app, build previews,
+and publish your site.
 
-## Features
+Commit this directory to your repository so Figma Make and Code Layers can reuse
+it the next time this repository is imported and start your preview server right
+away, without setting up the project from scratch.
 
-- **Multiple Templates**: Text-led, photo-led, data/quotes, people/careers, and carousel formats
-- **Platform Support**: Optimized layouts for LinkedIn, Instagram, Facebook, and X
-- **Flexible Formats**: Portrait, square, story, and landscape dimensions
-- **Brand Consistency**: Pre-built templates with Mosaic's color palette and typography
-
-## Getting Started
-
-```bash
-# Install dependencies
-pnpm install
-
-# Start development server
-pnpm dev
-
-# Build for production
-pnpm build
-```
-
-The dev server runs on `http://localhost:8443` by default.
-
-## Project Structure
-
-- `src/App.tsx` - Main application component with template browser and asset generator
-- `src/main.tsx` - React entry point
-- `src/index.css` - Global styles with Tailwind CSS v4 and custom theme
-- `vite.config.ts` - Build configuration
-- `public/` - Static assets, fonts, and images
+To learn more about these files, see
+[Use Git with Figma Make and code layers](https://help.figma.com/hc/en-us/articles/44220165255063-Use-Git-with-Figma-Make-and-code-layers#h_01M5X47F86RN1RW0F8565KZHB8)
+in the Figma Help Center.
