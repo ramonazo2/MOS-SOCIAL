@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { type CarouselSlide, type Content, type FormatId, type StatementBackground, type Step, type Template } from "../templates/data"
+import { type CarouselSlide, type Content, type FormatId, type PartnerLogo, type PartnerLogoPlacement, type StatementBackground, type Step, type Template } from "../templates/data"
 import { renderCanvas } from "../templates/renderCanvas"
 
-export function useCanvasRenderer({ activeSlide, carouselSlides, content, format, meta, statementBackground, step, template }: {
+export function useCanvasRenderer({ activeSlide, carouselSlides, content, format, meta, partnerLogos, partnerLogoPlacement, statementBackground, step, template }: {
   activeSlide: number
   carouselSlides: CarouselSlide[]
   content: Content
   format: FormatId
   meta: { width: number; height: number }
+  partnerLogos?: readonly PartnerLogo[]
+  partnerLogoPlacement?: PartnerLogoPlacement
   statementBackground: StatementBackground
   step: Step
   template: Template
@@ -27,7 +29,7 @@ export function useCanvasRenderer({ activeSlide, carouselSlides, content, format
       const isCurrent = () => active && revision === currentRevision
       setIsRendering(true)
       try {
-        const warnings = await renderCanvas({ canvas, activeSlide, carouselSlides, content, format, meta, statementBackground, template, isCurrent })
+        const warnings = await renderCanvas({ canvas, activeSlide, carouselSlides, content, format, meta, partnerLogos, partnerLogoPlacement, statementBackground, template, isCurrent })
         if (isCurrent() && warnings) setFitWarnings((current) => current.join("|") === warnings.join("|") ? current : warnings)
       } catch (error) {
         if (!isCurrent()) return
@@ -48,7 +50,7 @@ export function useCanvasRenderer({ activeSlide, carouselSlides, content, format
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [activeSlide, carouselSlides, content, format, meta, statementBackground, step, template])
+  }, [activeSlide, carouselSlides, content, format, meta, partnerLogos, partnerLogoPlacement, statementBackground, step, template])
 
   return { canvasRef, fitWarnings, isRendering }
 }

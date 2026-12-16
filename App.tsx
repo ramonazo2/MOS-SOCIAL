@@ -3,7 +3,8 @@ import { Icon } from "./components/Icon"
 import { Progress } from "./components/Progress"
 import { TemplateThumbnail } from "./components/TemplateThumbnail"
 import { useCanvasRenderer } from "./hooks/useCanvasRenderer"
-import { asset, categories, createCarouselSlides, formatMeta, initialContent, outputsFor, statementBackgrounds, templates, type CarouselSlide, type CategoryId, type Content, type FormatId, type Platform, type StatementBackground, type Step, type Template, type TemplateId } from "./templates/data"
+import { usePartnerLogos } from "./hooks/usePartnerLogos"
+import { asset, categories, createCarouselSlides, formatMeta, initialContent, maxPartnerLogos, outputsFor, statementBackgrounds, templates, type CarouselSlide, type CategoryId, type Content, type FormatId, type PartnerLogoPlacement, type Platform, type StatementBackground, type Step, type Template, type TemplateId } from "./templates/data"
 
 function App() {
   const [step, setStep] = useState<Step>(1)
@@ -17,6 +18,8 @@ function App() {
   const [activeSlide, setActiveSlide] = useState(0)
   const [imageError, setImageError] = useState("")
   const [isImageLoading, setIsImageLoading] = useState(false)
+  const [partnerLogoPlacement, setPartnerLogoPlacement] = useState<PartnerLogoPlacement>("top-right")
+  const { partnerLogos, logoError, isLogoLoading, uploadPartnerLogos, removePartnerLogo } = usePartnerLogos()
   const fileRef = useRef<HTMLInputElement>(null)
   const imageUploadRevision = useRef(0)
   const template = templates.find((item) => item.id === templateId) ?? templates[2]
@@ -56,7 +59,7 @@ function App() {
     if (!generatedOutputs.includes(format)) setFormat("portrait")
   }, [generatedOutputs, format])
 
-  const { canvasRef, fitWarnings, isRendering } = useCanvasRenderer({ activeSlide, carouselSlides, content, format, meta, statementBackground, step, template })
+  const { canvasRef, fitWarnings, isRendering } = useCanvasRenderer({ activeSlide, carouselSlides, content, format, meta, partnerLogos: template.id === "photo-partner" ? partnerLogos : undefined, partnerLogoPlacement, statementBackground, step, template })
 
   const update = (key: keyof Content, value: string) => {
     if (template.kind === "carousel") {
@@ -127,7 +130,7 @@ function App() {
 
   const download = () => {
     const canvas = canvasRef.current
-    if (!canvas || isRendering || isImageLoading || imageError || fitWarnings.length) return
+    if (!canvas || isRendering || isImageLoading || (template.id === "photo-partner" && isLogoLoading) || imageError || fitWarnings.length) return
     canvas.toBlob((blob) => {
       if (!blob) return
       const link = document.createElement("a")
@@ -203,9 +206,34 @@ function App() {
                   ) : (
                     <label className="editor-field" key={field}><span><b>{field === "body" ? "Supporting copy" : field.charAt(0).toUpperCase() + field.slice(1)}</b><small>{template.id === "photo-body" && (field === "eyebrow" || field === "body") ? "Optional · Leave blank to omit" : "Fits automatically"}</small></span>{field === "body" ? <textarea rows={4} value={activeContent[field]} onChange={(event) => update(field, event.target.value)} /> : <input value={activeContent[field]} onChange={(event) => update(field, event.target.value)} />}</label>
                   ))}
+                  {template.id === "photo-partner" && (
+                    <div className="partner-logos">
+                      <div className="partner-logos-heading"><strong>Partner logos</strong><span>{partnerLogos.length} / {maxPartnerLogos}</span></div>
+                      <p>Add up to four logos. Transparent PNGs work best.</p>
+                      <fieldset className="logo-placement-options">
+                        <legend>Logo placement</legend>
+                        <div>
+                          <label><input type="radio" name="partner-logo-placement" value="top-right" checked={partnerLogoPlacement === "top-right"} onChange={() => setPartnerLogoPlacement("top-right")} /> Top right</label>
+                          <label><input type="radio" name="partner-logo-placement" value="bottom-band" checked={partnerLogoPlacement === "bottom-band"} onChange={() => setPartnerLogoPlacement("bottom-band")} /> Bottom white band</label>
+                        </div>
+                      </fieldset>
+                      <label className={`partner-logo-upload ${isLogoLoading || partnerLogos.length >= maxPartnerLogos ? "disabled" : ""}`}>
+                        <Icon name="image" size={16} /> {isLogoLoading ? "Loading logos…" : "Add partner logos"}
+                        <input className="sr-only" type="file" accept="image/*" multiple disabled={isLogoLoading || partnerLogos.length >= maxPartnerLogos} onChange={(event) => {
+                          const files = Array.from(event.currentTarget.files ?? [])
+                          event.currentTarget.value = ""
+                          void uploadPartnerLogos(files)
+                        }} />
+                      </label>
+                      {logoError && <small className="error" role="alert">{logoError}</small>}
+                      {partnerLogos.length > 0 && <ul className="partner-logo-list">{partnerLogos.map((logo, index) => (
+                        <li key={`${logo.name}-${index}`}><img src={logo.src} alt="" /><span>{logo.name}</span><button type="button" disabled={isLogoLoading} aria-label={`Remove ${logo.name}`} onClick={() => removePartnerLogo(index)}>Remove</button></li>
+                      ))}</ul>}
+                    </div>
+                  )}
                   {fitWarnings.map((warning) => <div className="copy-warning" role="alert" key={warning}>{warning} Shorten the copy before export.</div>)}
                 </div>
-                <div className="governance-note"><strong>Before publishing</strong><ul><li>Add platform alt text</li><li>Complete Sprout tagging</li><li>Follow the social approval workflow</li></ul></div>
+                {template.id === "photo-partner" && <div className="governance-note"><strong>Partners Logo Guidelines</strong><ul><li>PNG Format</li><li>Keep an eye out for contrast, if a colored logo doesnt go well go for a full white or full black logo</li></ul></div>}
               </div>
           </aside>
           <div className="preview-workspace">
@@ -232,7 +260,7 @@ function App() {
             )}
             <div className="editor-footer">
               <div><strong>{template.name}</strong><span>{platforms.join(" · ")}</span></div>
-              <button className="primary-button" disabled={isRendering || isImageLoading || !!imageError || !!fitWarnings.length} onClick={download}><Icon name="download" size={17} /> Download PNG</button>
+              <button className="primary-button" disabled={isRendering || isImageLoading || (template.id === "photo-partner" && isLogoLoading) || !!imageError || !!fitWarnings.length} onClick={download}><Icon name="download" size={17} /> Download PNG</button>
             </div>
           </div>
         </section>

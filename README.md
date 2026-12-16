@@ -22,6 +22,11 @@ public; do not include confidential content in the app.
 For the initial rollout, categories marked `comingSoon` in `templates/data.ts`
 are visible but disabled. Remove that flag to make a category selectable.
 
+Photo + partner co-brand accepts up to four image logos. Choose between logos
+over the photo at the top right or a white band at the bottom of the preview and
+exported PNG; transparent PNGs work best. Top-right logos fill one row from
+right to left. Logos can be removed or replaced before export.
+
 ## Styling canvas templates
 
 Artwork is drawn on a canvas, so regular CSS text rules cannot style its
@@ -43,6 +48,13 @@ formats. Font sizes and minimum sizes are export pixels.
 The eyebrow and supporting copy are independently optional; leave either field
 blank in the editor to omit it. The photo gradient remains in place for legibility.
 
+### Photo + partner co-brand headline
+
+Edit `.template-canvas--photo-partner` in `index.css` to change its headline
+independently. It uses the same `--headline-*` properties and normal font and
+color settings described under Shared headlines below. The bottom-band option
+keeps the headline within the photo area.
+
 ### Other templates
 
 Each canvas has a `.template-canvas--<template-id>` class. Find the ID in
@@ -50,7 +62,7 @@ Each canvas has a `.template-canvas--<template-id>` class. Find the ID in
 For example:
 
 ```css
-.template-canvas--photo-partner {
+.template-canvas--photo-card {
   --copy-headline-size: 80px;
   --copy-headline-color: #fff;
   --copy-supporting-copy-size: 40px;
@@ -71,12 +83,11 @@ These settings cover fitted text, not every decorative element, image, or
 fixed label. Apart from the Photo + statement layout controls above, layout
 geometry remains in `templates/renderCanvas.ts`.
 
-### Shared text-led headlines
+### Shared headlines
 
-The Text only + CTA, Official statement, and Photo strip + statement headlines
-use their existing shared headline system instead of `--copy-headline-*`.
-Adjust their shared rules in `index.css`, or add a more specific rule for one
-template:
+The Text only + CTA, Official statement, Photo strip + statement, and Photo +
+partner co-brand headlines use the shared headline system instead of
+`--copy-headline-*`. Adjust their rules in `index.css`:
 
 - `--headline-size` and `--headline-max-height` are percentages of the exported canvas width.
 - `--headline-min-size` and `--headline-letter-spacing` are in export pixels.

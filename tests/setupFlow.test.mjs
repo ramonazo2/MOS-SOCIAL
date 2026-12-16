@@ -25,6 +25,8 @@ async function load(path, imports, globals = {}) {
 test("setup requires a platform and category and keeps templates in the chosen category", async () => {
   const state = []
   const renderer = { fitWarnings: [], isRendering: false }
+  const partnerLogos = [{ name: "Partner", src: "data:image/png;base64,test" }]
+  let renderOptions
   const downloads = []
   const canvasRef = { current: { toBlob: (callback) => callback({}) } }
   let pendingReader
@@ -62,7 +64,8 @@ test("setup requires a platform and category and keeps templates in the chosen c
     "./components/Icon": { Icon() {} },
     "./components/Progress": { Progress },
     "./components/TemplateThumbnail": { TemplateThumbnail() {} },
-    "./hooks/useCanvasRenderer": { useCanvasRenderer: () => ({ canvasRef, ...renderer }) },
+    "./hooks/useCanvasRenderer": { useCanvasRenderer: (options) => { renderOptions = options; return { canvasRef, ...renderer } } },
+    "./hooks/usePartnerLogos": { usePartnerLogos: () => ({ partnerLogos, logoError: "", isLogoLoading: false, uploadPartnerLogos() {}, removePartnerLogo() {} }) },
     "./templates/data": data,
   }, { document, URL, FileReader, Image })
   const render = () => { hook = 0; return App() }
@@ -112,9 +115,34 @@ test("setup requires a platform and category and keeps templates in the chosen c
   button(tree, "Browse approved templates").props.onClick()
   tree = render()
   assert.match(button(tree, "Photo + statement").props.className, /selected/)
+  button(tree, "Photo + partner co-brand").props.onClick()
+  tree = render()
+  button(tree, "Use this template").props.onClick()
+  tree = render()
+  assert.match(text(tree), /Partner logos/)
+  assert.match(text(tree), /Partners Logo Guidelines/)
+  assert.ok(find(tree, (node) => node.type === "input" && node.props.multiple))
+  assert.doesNotMatch(text(tree), /Supporting copy/)
+  const placement = (value) => find(tree, (node) => node.type === "input" && node.props.name === "partner-logo-placement" && node.props.value === value)
+  assert.equal(placement("top-right").props.checked, true)
+  assert.equal(renderOptions.partnerLogoPlacement, "top-right")
+  placement("bottom-band").props.onChange()
+  tree = render()
+  assert.equal(placement("bottom-band").props.checked, true)
+  assert.equal(renderOptions.partnerLogoPlacement, "bottom-band")
+  assert.equal(renderOptions.partnerLogos, partnerLogos)
+  placement("top-right").props.onChange()
+  tree = render()
+  assert.equal(renderOptions.partnerLogoPlacement, "top-right")
+  assert.equal(renderOptions.partnerLogos, partnerLogos)
+  button(tree, "Back").props.onClick()
+  tree = render()
+  button(tree, "Photo + statement").props.onClick()
+  tree = render()
   button(tree, "Use this template").props.onClick()
   tree = render()
   assert.ok(find(tree, (node) => node.type === Progress))
+  assert.doesNotMatch(text(tree), /Partners Logo Guidelines/)
   assert.equal(button(tree, "Download PNG").props.disabled, false)
   button(tree, "Download PNG").props.onClick()
   assert.deepEqual(downloads, ["mosaic-photo-body-portrait.png"])

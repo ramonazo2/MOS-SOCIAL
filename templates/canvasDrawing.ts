@@ -323,7 +323,7 @@ export function readHeadlineStyle(canvas: HTMLCanvasElement, canvasWidth: number
   }
 }
 
-function drawStyledHeadline(context: CanvasRenderingContext2D, headline: string, x: number, top: number, maxWidth: number, maxHeight: number, style: HeadlineStyle) {
+export function drawStyledHeadline(context: CanvasRenderingContext2D, headline: string, x: number, top: number, maxWidth: number, maxHeight: number, style: HeadlineStyle) {
   const lineHeight = style.size * style.lineHeight
   context.save()
   context.fillStyle = style.color

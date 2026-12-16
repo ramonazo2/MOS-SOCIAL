@@ -17,6 +17,10 @@ class TestImage {
   naturalHeight = 1274
   set src(value) {
     this.path = value
+    if (value.includes("partner-logo-tall")) {
+      this.naturalWidth = 100
+      this.naturalHeight = 200
+    }
     queueMicrotask(() => this.onload())
   }
 }
@@ -44,10 +48,10 @@ const environment = {
       "--copy-supporting-copy-size": canvas.format === "landscape" ? "36px" : "",
       "--copy-eyebrow-size": canvas.format === "landscape" ? "28px" : "",
     })[name] ?? ""),
-    color: canvas.backgroundId === "deep-gray" || canvas.backgroundId === "gray-green" ? "#fff" : "#263d40",
-    fontStyle: "normal",
-    fontWeight: "400",
-    fontFamily: '"Open Sans:Regular", sans-serif',
+    color: canvas.textColor ?? (canvas.backgroundId === "deep-gray" || canvas.backgroundId === "gray-green" ? "#fff" : "#263d40"),
+    fontStyle: canvas.fontStyle ?? "normal",
+    fontWeight: canvas.fontWeight ?? "400",
+    fontFamily: canvas.fontFamily ?? '"Open Sans:Regular", sans-serif',
   }),
 }
 
@@ -93,7 +97,7 @@ function createCanvas(format = "portrait") {
     measureText(text) {
       return { width: Array.from(text).length * Number(this.font.match(/([\d.]+)px/)?.[1] ?? 10) * .5 }
     },
-    fillText(...args) { this.calls.push({ type: "text", font: this.font, color: this.fillStyle, baseline: this.textBaseline, args }) },
+    fillText(...args) { this.calls.push({ type: "text", font: this.font, color: this.fillStyle, letterSpacing: this.letterSpacing, baseline: this.textBaseline, args }) },
     fillRect(...args) { this.calls.push({ type: "fill", color: this.fillStyle, composition: this.globalCompositeOperation, alpha: this.globalAlpha, args }) },
     drawImage(...args) { this.calls.push({ type: "image", composition: this.globalCompositeOperation, args }) },
     getImageData() { return { data: new Uint8ClampedArray([0, 0, 0, 26, 0, 0, 0, 13, 0, 0, 0, 0]) } },
@@ -114,7 +118,9 @@ function createCanvas(format = "portrait") {
       return gradient
     },
   }
-  return { context, format, getContext: () => context }
+  const canvas = { context, format, getContext: () => context }
+  context.canvas = canvas
+  return canvas
 }
 
 test("photo statement keeps its shared headline and photo strip", async () => {
@@ -216,7 +222,7 @@ test("photo statement uses its CSS typography and layout settings in the rendere
 })
 
 test("individual template text overrides do not affect another canvas and invalid values are reported", async () => {
-  const template = data.templates.find((item) => item.id === "photo-partner")
+  const template = data.templates.find((item) => item.id === "photo-card")
   const render = (canvas) => renderer.renderCanvas({
     canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
     content: { ...data.initialContent, headline: "Headline", body: "Partner details" },
@@ -233,9 +239,41 @@ test("individual template text overrides do not affect another canvas and invali
   assert.match(headline(customized).font, /500 80px "Open Sans:Medium"/)
   assert.ok(fontLoads.includes('500 16px "Open Sans:Medium"'))
   assert.equal(headline(customized).args[2], headline(standard).args[2] + 20)
-  assert.match(headline(standard).font, /96px/)
+  assert.match(headline(standard).font, /64px/)
   customized.properties["--copy-headline-size"] = "large"
   await assert.rejects(render(customized), /Invalid --copy-headline-size/)
+})
+
+test("partner headline uses independent text-led CSS controls", async () => {
+  const template = data.templates.find((item) => item.id === "photo-partner")
+  const render = (canvas, partnerLogoPlacement) => renderer.renderCanvas({
+    canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+    content: { ...data.initialContent, headline: "First line\nSecond line" },
+    format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, partnerLogoPlacement, isCurrent: () => true,
+  })
+  for (const placement of ["top-right", "bottom-band"]) {
+    const canvas = createCanvas()
+    canvas.properties = {
+      "--headline-size": "10%", "--headline-max-height": "30%",
+      "--headline-min-size": "40px", "--headline-line-height": "1.3", "--headline-letter-spacing": "-2px",
+    }
+    canvas.textColor = "tomato"
+    canvas.fontFamily = '"Open Sans:Medium"'
+    canvas.fontWeight = "500"
+    canvas.fontStyle = "italic"
+    assert.equal((await render(canvas, placement)).length, 0)
+    const headline = canvas.context.calls.find((call) => call.type === "text" && call.args[0] === "First line")
+    const secondLine = canvas.context.calls.find((call) => call.type === "text" && call.args[0] === "Second line")
+    assert.equal(headline.font, 'italic 500 108px "Open Sans:Medium"')
+    assert.equal(headline.color, "tomato")
+    assert.equal(headline.letterSpacing, "-2px")
+    assert.ok(Math.abs(secondLine.args[2] - headline.args[2] - 108 * 1.3) < 1e-9)
+    assert.ok(fontLoads.includes('italic 500 108px "Open Sans:Medium"'))
+    canvas.properties["--headline-max-height"] = "1%"
+    assert.match((await render(canvas, placement)).join(" "), /Headline is too long/)
+    canvas.properties["--headline-size"] = "large"
+    await assert.rejects(render(canvas, placement), /Invalid --headline-size/)
+  }
 })
 
 test("the CSS text bridge renders every existing template", async () => {
@@ -265,6 +303,102 @@ test("available templates have usable default portrait previews", async () => {
       format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, isCurrent: () => true,
     })
     assert.equal(warnings.length, 0, `${template.name}: ${warnings.join(" ")}`)
+  }
+})
+
+test("top-right partner logos have no background and retain their layout without distortion", async () => {
+  const template = data.templates.find((item) => item.id === "photo-partner")
+  assert.deepEqual(Array.from(template.fields), ["headline", "image"])
+  const allLogos = Array.from({ length: 4 }, (_, index) => ({
+    name: `Logo ${index + 1}`,
+    src: `partner-logo-${index === 0 ? "tall" : index}`,
+  }))
+  const render = (canvas, partnerLogos) => renderer.renderCanvas({
+    canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+    content: { ...data.initialContent, ...template.defaults, body: "Partner copy should not appear" },
+    format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, partnerLogos, isCurrent: () => true,
+  })
+  let firstLogoPosition
+  for (let count = 0; count <= 4; count++) {
+    const canvas = createCanvas()
+    const warnings = await render(canvas, allLogos.slice(0, count))
+    assert.equal(warnings.length, 0)
+    const images = canvas.context.calls.filter((call) => call.type === "image" && call.args[0].path.startsWith("partner-logo-"))
+    assert.equal(images.length, count)
+    assert.ok(!canvas.context.calls.some((call) => call.type === "fill" && call.color === "#fff"))
+    assert.ok(!canvas.context.calls.some((call) => call.type === "text" && call.args[0].includes("Partner copy")))
+    for (let index = 0; index < count; index++) {
+      const [, x, y, width, height] = images[index].args
+      const slotWidth = 1080 * .148
+      const slotHeight = slotWidth * (300 / 320)
+      const gap = 1080 * .012
+      const padding = 1080 * .015
+      const slotX = 1080 * (1 - .074) - slotWidth - index * (slotWidth + gap)
+      assert.ok(x >= slotX + padding - 1e-9 && x + width <= slotX + slotWidth - padding + 1e-9)
+      assert.ok(y >= padding - 1e-9 && y + height <= slotHeight - padding + 1e-9)
+      assert.ok(x >= 1080 * (.074 + .148))
+      if (index > 0) assert.ok(x + width < images[index - 1].args[1])
+      assert.ok(Math.abs(width / height - images[index].args[0].naturalWidth / images[index].args[0].naturalHeight) < 1e-10)
+    }
+    if (count === 1) firstLogoPosition = images[0].args.slice(1)
+    if (count > 1) assert.deepEqual(images[0].args.slice(1), firstLogoPosition)
+  }
+  await assert.rejects(render(createCanvas(), [...allLogos, allLogos[0]]), /maximum of 4/)
+})
+
+test("bottom band keeps up to four partner logos contained and ordered", async () => {
+  const template = data.templates.find((item) => item.id === "photo-partner")
+  const allLogos = Array.from({ length: 4 }, (_, index) => ({
+    name: `Logo ${index + 1}`,
+    src: `partner-logo-${index === 0 ? "tall" : index}`,
+  }))
+  for (let count = 0; count <= 4; count++) {
+    const canvas = createCanvas()
+    const warnings = await renderer.renderCanvas({
+      canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+      content: { ...data.initialContent, ...template.defaults, headline: "A partnership with a longer headline that fits" },
+      format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template,
+      partnerLogos: allLogos.slice(0, count), partnerLogoPlacement: "bottom-band", isCurrent: () => true,
+    })
+    assert.equal(warnings.length, 0)
+    const band = canvas.context.calls.find((call) => call.type === "fill" && call.color === "#fff" && call.args[0] === 0 && call.args[2] === 1080)
+    assert.equal(band.args[1], 1161)
+    assert.ok(Math.abs(band.args[3] - 189) < .001)
+    const images = canvas.context.calls.filter((call) => call.type === "image" && call.args[0].path.startsWith("partner-logo-"))
+    assert.equal(images.length, count)
+    let previousEnd = 0
+    for (let index = 0; index < count; index++) {
+      const [image, x, y, width, height] = images[index].args
+      assert.equal(image.path, allLogos[index].src)
+      assert.ok(x >= previousEnd && x + width <= 1080)
+      assert.ok(y >= band.args[1] && y + height <= 1350)
+      assert.ok(Math.abs(width / height - image.naturalWidth / image.naturalHeight) < 1e-10)
+      previousEnd = x + width
+    }
+    assert.ok(canvas.context.calls.some((call) => call.type === "clip-rect" && call.args[3] === band.args[1]))
+    for (const call of canvas.context.calls.filter((item) => item.type === "text")) {
+      assert.ok(call.args[2] < band.args[1])
+    }
+  }
+})
+
+test("bottom band reports oversized copy without drawing into the band", async () => {
+  const template = data.templates.find((item) => item.id === "photo-partner")
+  for (const [headline, properties] of [
+    ["long ".repeat(1000), {}],
+    ["Headline", { "--headline-max-height": "1%" }],
+  ]) {
+    const canvas = createCanvas()
+    canvas.properties = properties
+    const warnings = await renderer.renderCanvas({
+      canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+      content: { ...data.initialContent, ...template.defaults, headline },
+      format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template,
+      partnerLogoPlacement: "bottom-band", isCurrent: () => true,
+    })
+    assert.match(warnings.join(" "), /Headline/)
+    assert.ok(canvas.context.calls.some((call) => call.type === "clip-rect" && call.args[3] === 1161))
+    for (const call of canvas.context.calls.filter((item) => item.type === "text")) assert.ok(call.args[2] < 1161)
   }
 })
 

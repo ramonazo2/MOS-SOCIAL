@@ -37,7 +37,7 @@ export type Template = {
 }
 
 export function usesSharedHeadlineStyle(id: TemplateId) {
-  return id === "text-green" || id === "text-heavy" || id === "text-photo"
+  return id === "text-green" || id === "text-heavy" || id === "text-photo" || id === "photo-partner"
 }
 
 export const statementBackgrounds = [
@@ -47,6 +47,10 @@ export const statementBackgrounds = [
 ] as const
 
 export type StatementBackground = (typeof statementBackgrounds)[number]
+
+export type PartnerLogo = { name: string; src: string }
+export type PartnerLogoPlacement = "top-right" | "bottom-band"
+export const maxPartnerLogos = 4
 
 export const asset = (path: string) => `${import.meta.env.BASE_URL}assets/social/${path}`
 
@@ -112,8 +116,8 @@ export const templates: Template[] = [
     id: "photo-partner", category: "photo", name: "Photo + partner co-brand",
     useFor: "Partnerships and sponsorship impact stories.",
     kind: "photo", formats: ["portrait"],
-    fields: ["headline", "body", "image"],
-    defaults: { headline: "Headline about the partnership or impact", body: "Partner · Location, State or Province", image: asset("photo-partner.jpg") },
+    fields: ["headline", "image"],
+    defaults: { headline: "Headline about the partnership or impact", image: asset("photo-partner.jpg") },
   },
   {
     id: "photo-card", category: "photo", name: "Photo + colour card + CTA",

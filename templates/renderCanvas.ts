@@ -1,6 +1,6 @@
-import { asset, usesSharedHeadlineStyle, type CarouselSlide, type Content, type FormatId, type StatementBackground, type Template } from "./data"
+import { asset, maxPartnerLogos, usesSharedHeadlineStyle, type CarouselSlide, type Content, type FormatId, type PartnerLogo, type PartnerLogoPlacement, type StatementBackground, type Template } from "./data"
 
-import { drawCover, drawFittedText as drawFittedTextRaw, drawHeadlineWithBody, drawHeadlineWithCta, drawPatternBackground, drawPhotoStatement, drawTemplateText, drawTintedPatternBackground, loadImage, readCanvasNumber, readHeadlineStyle } from "./canvasDrawing"
+import { drawCover, drawHeadlineWithBody, drawHeadlineWithCta, drawPatternBackground, drawPhotoStatement, drawStyledHeadline, drawTemplateText, drawTintedPatternBackground, loadImage, readCanvasNumber, readHeadlineStyle } from "./canvasDrawing"
 
 type RenderCanvasOptions = {
   canvas: HTMLCanvasElement
@@ -9,17 +9,26 @@ type RenderCanvasOptions = {
   content: Content
   format: FormatId
   meta: { width: number; height: number }
+  partnerLogos?: readonly PartnerLogo[]
+  partnerLogoPlacement?: PartnerLogoPlacement
   statementBackground: StatementBackground
   template: Template
   isCurrent: () => boolean
 }
 
-export async function renderCanvas({ canvas, activeSlide, carouselSlides, content, format, meta, statementBackground, template, isCurrent }: RenderCanvasOptions) {
+function drawContainedImage(context: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, width: number, height: number) {
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight)
+  const imageWidth = image.naturalWidth * scale
+  const imageHeight = image.naturalHeight * scale
+  context.drawImage(image, x + (width - imageWidth) / 2, y + (height - imageHeight) / 2, imageWidth, imageHeight)
+}
+
+export async function renderCanvas({ canvas, activeSlide, carouselSlides, content, format, meta, partnerLogos = [], partnerLogoPlacement = "top-right", statementBackground, template, isCurrent }: RenderCanvasOptions) {
   const activeContent = template.kind === "carousel" ? carouselSlides[activeSlide] : content
   const context = canvas.getContext("2d")
   if (!context) throw new Error("Could not create a canvas rendering context")
   const styles = getComputedStyle(canvas)
-  const drawFittedText = (...args: Parameters<typeof drawFittedTextRaw>) => drawTemplateText(styles, ...args)
+  const drawFittedText = drawTemplateText.bind(null, styles)
   const headlineStyle = usesSharedHeadlineStyle(template.id) ? readHeadlineStyle(canvas, meta.width) : null
   if (headlineStyle) await document.fonts.load(headlineStyle.font)
   for (let index = 0; index < styles.length; index++) {
@@ -33,10 +42,12 @@ export async function renderCanvas({ canvas, activeSlide, carouselSlides, conten
     await document.fonts.load(`${weight} 16px ${family}`)
   }
   await document.fonts.ready
-  const [logo, photo, pattern] = await Promise.all([
+  if (partnerLogos.length > maxPartnerLogos) throw new Error(`A maximum of ${maxPartnerLogos} partner logos is allowed`)
+  const [logo, photo, pattern, partnerImages] = await Promise.all([
     loadImage(asset("mosaic-logo-tab.png")),
     loadImage(activeContent.image),
     loadImage(asset("pattern-dark.svg")),
+    Promise.all(template.id === "photo-partner" ? partnerLogos.map((item) => loadImage(item.src)) : []),
   ])
   if (!isCurrent()) return
   const { width, height } = meta
@@ -166,6 +177,30 @@ export async function renderCanvas({ canvas, activeSlide, carouselSlides, conten
   if (format !== "story" && showCarouselLogo) {
     context.drawImage(logo, width * .074, 0, logoWidth, logoWidth * (300 / 320))
   }
+  if (template.id === "photo-partner" && partnerLogoPlacement === "bottom-band") {
+    const bandHeight = height * .14
+    const bandTop = height - bandHeight
+    context.fillStyle = "#fff"
+    context.fillRect(0, bandTop, width, bandHeight)
+    if (partnerImages.length) {
+      const slotWidth = Math.min(width * .22, width * .9 / partnerImages.length)
+      const startX = (width - slotWidth * partnerImages.length) / 2
+      const padding = width * .015
+      partnerImages.forEach((image, index) => {
+        drawContainedImage(context, image, startX + index * slotWidth + padding, bandTop + bandHeight * .16, slotWidth - 2 * padding, bandHeight * .68)
+      })
+    }
+  } else if (template.id === "photo-partner" && partnerImages.length) {
+    const slotWidth = logoWidth
+    const slotHeight = logoWidth * (300 / 320)
+    const gap = width * .012
+    const padding = width * .015
+    const right = width * (1 - .074)
+    partnerImages.forEach((image, index) => {
+      const x = right - slotWidth - index * (slotWidth + gap)
+      drawContainedImage(context, image, x + padding, padding, slotWidth - 2 * padding, slotHeight - 2 * padding)
+    })
+  }
   const left = width * .074
   const available = width * .815
   const medium = '"Open Sans:Medium"'
@@ -274,16 +309,20 @@ export async function renderCanvas({ canvas, activeSlide, carouselSlides, conten
       const copyWidth = readCanvasNumber(styles, "--photo-copy-width", "%", 0.01, 100)
       if (copyLeft + copyWidth > 100) throw new Error("Photo statement copy extends beyond the canvas; adjust its CSS layout")
       drawPhotoStatement(context, activeContent, width * copyLeft / 100, width * copyWidth / 100, width, height, styles).forEach(trackFit)
-    } else {
+    } else if (template.id === "photo-partner") {
+      if (!headlineStyle) throw new Error("Missing headline style for partner template")
       context.fillStyle = "#d9de90"
       context.fillRect(left, baseY, 248 * sx, 8 * sy)
-      context.fillStyle = "#fff"
-      const headlineSize = format === "landscape" ? typeScale.headlineCompact : typeScale.headline
-      context.font = `400 ${headlineSize}px ${regular}`
-      trackFit(drawFittedText(context, activeContent.headline, left, baseY + 105 * sy, available, headlineSize * 1.2, format === "story" ? 3 : 2, typeScale.minimumHeadline, "Headline"))
-      const bodySize = typeScale.body
-      context.font = `400 ${bodySize}px ${regular}`
-      trackFit(drawFittedText(context, activeContent.body, left, baseY + 360 * sy, available, bodySize * 1.4, 2, typeScale.minimumBody, "Partner details"))
+      const top = baseY + (105 - 96 * .8) * sy
+      const bottom = partnerLogoPlacement === "bottom-band" ? height * .86 : height
+      context.save()
+      if (partnerLogoPlacement === "bottom-band") {
+        context.beginPath()
+        context.rect(0, 0, width, bottom)
+        context.clip()
+      }
+      trackFit(drawStyledHeadline(context, activeContent.headline, left, top, available, bottom - top, headlineStyle).warning)
+      context.restore()
     }
   } else if (template.kind === "text") {
     if (usesSharedHeadlineStyle(template.id)) {
