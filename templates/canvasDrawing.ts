@@ -190,12 +190,62 @@ export function drawTemplateText(
   regionLines: number, minimumSize: number, label: string,
   options?: { breakLongWords?: boolean; alignTop?: boolean },
 ) {
+  return drawTemplateTextWithMetrics(styles, context, text, x, y, width, lineHeight, regionLines, minimumSize, label, options).warning
+}
+
+export function drawTemplateTextWithMetrics(
+  styles: CSSStyleDeclaration,
+  context: CanvasRenderingContext2D,
+  text: string, x: number, y: number, width: number, lineHeight: number,
+  regionLines: number, minimumSize: number, label: string,
+  options?: { breakLongWords?: boolean; alignTop?: boolean },
+) {
   context.save()
   const style = copyStyle(context, styles, label, lineHeight, minimumSize)
   applyCopyStyle(context, style)
-  const warning = drawFittedText(context, text, x + style.offsetX, y + style.offsetY, width, style.lineHeight, lineHeight * regionLines / style.lineHeight, style.minSize, label, options)
+  const result = drawFittedTextWithMetrics(context, text, x + style.offsetX, y + style.offsetY, width, style.lineHeight, lineHeight * regionLines / style.lineHeight, style.minSize, label, options)
   context.restore()
-  return warning
+  return { ...result, y: y + style.offsetY }
+}
+
+export function measureTemplateText(
+  styles: CSSStyleDeclaration,
+  context: CanvasRenderingContext2D,
+  text: string,
+  width: number,
+  lineHeight: number,
+  regionLines: number,
+  minimumSize: number,
+  label: string,
+  options: { breakLongWords?: boolean } = {},
+) {
+  context.save()
+  const style = copyStyle(context, styles, label, lineHeight, minimumSize)
+  applyCopyStyle(context, style)
+  const regionHeight = lineHeight * regionLines
+  const fitted = fitText(context, text, width, style.lineHeight, regionHeight, style.minSize, options.breakLongWords)
+  context.restore()
+  return {
+    height: fitted?.height ?? Math.min(regionHeight, style.minSize * 2.7),
+    yOffset: style.offsetY,
+  }
+}
+
+export function layoutVerticalStack(
+  top: number,
+  bottom: number,
+  gap: number,
+  items: { height: number }[],
+) {
+  const gapCount = Math.max(0, items.length - 1)
+  const itemHeight = items.reduce((total, item) => total + item.height, 0)
+  const distributedGap = gapCount ? Math.max(gap, (bottom - top - itemHeight) / gapCount) : 0
+  let cursor = top
+  return items.map((item) => {
+    const slot = { top: cursor, height: item.height }
+    cursor += item.height + distributedGap
+    return slot
+  })
 }
 
 export function readCanvasNumber(styles: CSSStyleDeclaration, name: string, unit: string, min: number, max = Infinity) {

@@ -1,6 +1,6 @@
 import { asset, maxPartnerLogos, usesSharedHeadlineStyle, type CarouselSlide, type Content, type FormatId, type PartnerLogo, type PartnerLogoPlacement, type StatementBackground, type Template } from "./data"
 
-import { drawCover, drawHeadlineWithBody, drawHeadlineWithCta, drawPatternBackground, drawPhotoStatement, drawStyledHeadline, drawTemplateText, drawTintedPatternBackground, loadImage, readCanvasNumber, readHeadlineStyle } from "./canvasDrawing"
+import { drawCover, drawHeadlineWithBody, drawHeadlineWithCta, drawPatternBackground, drawPhotoStatement, drawStyledHeadline, drawTemplateText, drawTemplateTextWithMetrics, drawTintedPatternBackground, layoutVerticalStack, loadImage, measureTemplateText, readCanvasNumber, readHeadlineStyle } from "./canvasDrawing"
 
 type RenderCanvasOptions = {
   canvas: HTMLCanvasElement
@@ -291,19 +291,68 @@ export async function renderCanvas({ canvas, activeSlide, carouselSlides, conten
   } else if (template.kind === "photo") {
     const baseY = format === "story" ? height * .58 : height * .55
     if (template.id === "photo-card") {
-      const cardTop = height * .51
-      context.fillStyle = "#80b22f"
-      context.fillRect(left, cardTop, available, height * .36)
-      context.fillStyle = "#fff"
-      context.font = `500 ${typeScale.headlineCompact}px ${medium}`
-      trackFit(drawFittedText(context, activeContent.headline, left + 42 * sx, cardTop + 100 * sy, available - 84 * sx, typeScale.headlineCompact * 1.2, 3, typeScale.minimumCompact, "Headline"))
-      context.font = `400 ${36}px ${regular}`
-      trackFit(drawFittedText(context, activeContent.body, left + 42 * sx, cardTop + 315 * sy, available - 84 * sx, 48 * sy, 2, typeScale.minimumUtility, "Supporting copy"))
-      context.fillStyle = "#d9de90"
-      context.fillRect(left + 42 * sx, cardTop + 390 * sy, 570 * sx, 72 * sy)
-      context.fillStyle = "#1e1e1e"
+      const readPercent = (name: string) => readCanvasNumber(styles, name, "%", 0, 100) / 100
+      const readScaledX = (name: string) => readCanvasNumber(styles, name, "px", 0) * sx
+      const readScaledY = (name: string) => readCanvasNumber(styles, name, "px", 0) * sy
+      const readColor = (name: string) => {
+        const color = styles.getPropertyValue(name).trim()
+        if (!CSS.supports("color", color)) throw new Error(`Invalid ${name}: ${color}`)
+        return color
+      }
+      const cardLeft = width * readPercent("--photo-card-left")
+      const cardWidth = width * readPercent("--photo-card-width")
+      const cardTop = height * readPercent("--photo-card-top")
+      const baseCardHeight = height * readPercent("--photo-card-height")
+      const insetX = readScaledX("--photo-card-inset")
+      const topPadding = readScaledY("--photo-card-headline-top")
+      const headlineHeight = baseCardHeight * readPercent("--photo-card-headline-height")
+      const gap = readScaledY("--photo-card-copy-gap")
+      const ctaWidth = readScaledX("--photo-card-cta-width")
+      const ctaHeight = readScaledY("--photo-card-cta-height")
+      const ctaBottom = readScaledY("--photo-card-cta-bottom")
+      const contentWidth = cardWidth - insetX * 2
+      const headlineLineHeight = typeScale.headline * 1.2
+      context.font = `500 ${typeScale.headline}px ${medium}`
+      const headlineMeasurement = measureTemplateText(styles, context, activeContent.headline, contentWidth, headlineLineHeight, headlineHeight / headlineLineHeight, typeScale.minimumCompact, "Headline")
+      const headlineSlotHeight = Math.max(0, headlineMeasurement.yOffset) + headlineMeasurement.height
+      const hasBody = Boolean(activeContent.body.trim())
+      const cardHeight = hasBody
+        ? baseCardHeight
+        : topPadding + headlineSlotHeight + gap + ctaHeight + ctaBottom
+      const stackTop = cardTop + topPadding
+      const stackBottom = cardTop + cardHeight - ctaBottom
+      const bodyLineHeight = 48 * sy
+      let bodyMeasurement
+      if (hasBody) {
+        context.font = `400 36px ${regular}`
+        const bodyAvailableHeight = Math.max(0, stackBottom - stackTop - headlineSlotHeight - ctaHeight - gap * 2)
+        bodyMeasurement = measureTemplateText(styles, context, activeContent.body, contentWidth, bodyLineHeight, bodyAvailableHeight / bodyLineHeight, typeScale.minimumUtility, "Supporting copy", { breakLongWords: true })
+      }
+      const slots = layoutVerticalStack(
+        stackTop,
+        stackBottom,
+        gap,
+        [{ height: headlineSlotHeight }, ...(bodyMeasurement ? [{ height: bodyMeasurement.height }] : []), { height: ctaHeight }],
+      )
+      const headlineSlot = slots[0]
+      const bodySlot = hasBody ? slots[1] : undefined
+      const ctaSlot = slots[slots.length - 1]
+      context.fillStyle = readColor("--photo-card-color")
+      context.fillRect(cardLeft, cardTop, cardWidth, cardHeight)
+      context.font = `500 ${typeScale.headline}px ${medium}`
+      const headline = drawTemplateTextWithMetrics(styles, context, activeContent.headline, cardLeft + insetX, headlineSlot.top, contentWidth, headlineLineHeight, headlineHeight / headlineLineHeight, typeScale.minimumCompact, "Headline")
+      trackFit(headline.warning)
+      if (bodySlot) {
+        context.font = `400 36px ${regular}`
+        trackFit(drawTemplateText(styles, context, activeContent.body, cardLeft + insetX, bodySlot.top, contentWidth, bodyLineHeight, bodySlot.height / bodyLineHeight, typeScale.minimumUtility, "Supporting copy"))
+      }
+      context.fillStyle = readColor("--photo-card-cta-color")
+      context.fillRect(cardLeft + insetX, ctaSlot.top, ctaWidth, ctaHeight)
       context.font = `400 ${32}px ${regular}`
-      trackFit(drawFittedText(context, activeContent.cta, left + 65 * sx, cardTop + 437 * sy, 520 * sx, 38 * sy, 1, typeScale.minimumUtility, "Call to action"))
+      const ctaTextX = cardLeft + readScaledX("--photo-card-cta-text-x")
+      const ctaTextY = ctaSlot.top + readScaledY("--photo-card-cta-text-y")
+      const ctaTextWidth = readScaledX("--photo-card-cta-text-width")
+      trackFit(drawTemplateText(styles, context, activeContent.cta, ctaTextX, ctaTextY, ctaTextWidth, 38 * sy, 1, typeScale.minimumUtility, "Call to action"))
     } else if (template.id === "photo-body") {
       const copyLeft = readCanvasNumber(styles, "--photo-copy-left", "%", 0, 100)
       const copyWidth = readCanvasNumber(styles, "--photo-copy-width", "%", 0.01, 100)
@@ -321,7 +370,16 @@ export async function renderCanvas({ canvas, activeSlide, carouselSlides, conten
         context.rect(0, 0, width, bottom)
         context.clip()
       }
-      trackFit(drawStyledHeadline(context, activeContent.headline, left, top, available, bottom - top, headlineStyle).warning)
+      const locationDate = activeContent.locationDate.trim()
+      const detailGap = locationDate ? readCanvasNumber(styles, "--photo-partner-detail-gap", "px", 0) * sx : 0
+      const detailLineHeight = 40 * sy * 1.2
+      const headlineAvailable = bottom - top - (locationDate ? detailGap + detailLineHeight * 2 : 0)
+      const headline = drawStyledHeadline(context, activeContent.headline, left, top, available, headlineAvailable, headlineStyle)
+      trackFit(headline.warning)
+      if (locationDate) {
+        context.font = `400 40px ${regular}`
+        trackFit(drawTemplateText(styles, context, locationDate, left, top + headline.height + detailGap, available, detailLineHeight, 2, 24, "Location and date", { alignTop: true, breakLongWords: true }))
+      }
       context.restore()
     }
   } else if (template.kind === "text") {

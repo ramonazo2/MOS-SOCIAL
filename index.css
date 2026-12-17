@@ -213,7 +213,14 @@
   --headline-max-height: 21.4%;
   --headline-min-size: 52px;
   --headline-line-height: 1.2;
-  --headline-letter-spacing: 0px;
+  --headline-letter-spacing: -5px;
+  --photo-partner-detail-gap: 24px;
+  --copy-location-and-date-size: 40px;
+  --copy-location-and-date-min-size: 24px;
+  --copy-location-and-date-line-height: 1.2;
+  --copy-location-and-date-color: #fff;
+  --copy-location-and-date-font-family: 'Open Sans:Regular';
+  --copy-location-and-date-font-weight: 400;
   color: #fff;
   font-family: 'Open Sans:Regular', sans-serif;
   font-weight: 400;
@@ -225,10 +232,11 @@
   --photo-copy-left: 7.4%;
   --photo-copy-width: 81.5%;
   --photo-copy-top: 55%;
-  --photo-headline-gap: 24px;
-  --photo-copy-gap: 24px;
+  --photo-headline-gap: 40px;
+  --photo-copy-gap: 0px;
   --photo-bottom-margin: 80px;
-  --photo-divider-width: 248px;
+  --photo-divider-top: 40px;
+  --photo-divider-width: 200px;
   --photo-divider-height: 8px;
   --photo-divider-color: #d9de90;
   --photo-gradient-start: 35%;
@@ -255,6 +263,45 @@
   --copy-headline-min-size: 40px;
   --copy-supporting-copy-size: 36px;
   --copy-eyebrow-size: 28px;
+}
+
+/* Photo + colour card + CTA: geometry uses export-scaled canvas dimensions. */
+.template-canvas--photo-card {
+  --photo-card-left: 7.4%;
+  --photo-card-width: 81.5%;
+  --photo-card-top: 60%;
+  --photo-card-height: 36%;
+  --photo-card-color: #80b22fe1;
+  --photo-card-inset: 42px;
+  --photo-card-headline-top: 120px;
+  --photo-card-headline-height: 35%;
+  --photo-card-copy-gap: 0px;
+  --photo-card-cta-bottom: 36px;
+  --photo-card-cta-width: 570px;
+  --photo-card-cta-height: 72px;
+  --photo-card-cta-text-x: 65px;
+  --photo-card-cta-text-y: 47px;
+  --photo-card-cta-text-width: 520px;
+  --photo-card-cta-color: #d9de90;
+  --copy-headline-size: 80px;
+  --copy-headline-min-size: 52px;
+  --copy-headline-line-height: 1.2;
+  --copy-headline-font-family: 'Open Sans:Medium';
+  --copy-headline-font-weight: 500;
+  --copy-headline-color: #fff;
+  --copy-headline-letter-spacing: -3px;
+  --copy-supporting-copy-size: 40px;
+  --copy-supporting-copy-min-size: 28px;
+  --copy-supporting-copy-line-height: 1;
+  --copy-supporting-copy-font-family: 'Open Sans:Regular';
+  --copy-supporting-copy-font-weight: 400;
+  --copy-supporting-copy-color: #fff;
+  --copy-call-to-action-size: 32px;
+  --copy-call-to-action-min-size: 24px;
+  --copy-call-to-action-line-height: 1.1875;
+  --copy-call-to-action-font-family: 'Open Sans:Regular';
+  --copy-call-to-action-font-weight: 400;
+  --copy-call-to-action-color: #1e1e1e;
 }
 .canvas-portrait { height: min(68vh, 670px); aspect-ratio: 4 / 5; }
 .canvas-square { height: min(65vh, 620px); aspect-ratio: 1; }

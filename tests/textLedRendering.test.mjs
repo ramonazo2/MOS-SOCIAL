@@ -43,6 +43,11 @@ const environment = {
       "--photo-copy-top": "55%", "--photo-headline-gap": "24px", "--photo-copy-gap": "24px", "--photo-bottom-margin": "80px",
       "--photo-divider-width": "248px", "--photo-divider-height": "8px", "--photo-divider-color": "#d9de90",
       "--photo-copy-left": "7.4%", "--photo-copy-width": "81.5%", "--photo-gradient-start": "35%", "--photo-gradient-opacity": ".76", "--photo-overlay-opacity": ".16",
+      "--photo-card-left": "7.4%", "--photo-card-width": "81.5%", "--photo-card-top": "51%", "--photo-card-height": "36%", "--photo-card-color": "#80b22f",
+      "--photo-card-inset": "42px", "--photo-card-headline-top": "72px", "--photo-card-headline-height": "40%", "--photo-card-copy-gap": "12px",
+      "--photo-card-cta-bottom": "36px", "--photo-card-cta-width": "570px", "--photo-card-cta-height": "72px", "--photo-card-cta-text-x": "65px", "--photo-card-cta-text-y": "47px", "--photo-card-cta-text-width": "520px", "--photo-card-cta-color": "#d9de90",
+      "--photo-partner-detail-gap": "24px",
+      "--copy-headline-min-size": "52px", "--copy-supporting-copy-size": "48px", "--copy-supporting-copy-min-size": "28px",
       "--copy-headline-size": canvas.format === "landscape" ? "64px" : "",
       "--copy-headline-min-size": canvas.format === "landscape" ? "40px" : "",
       "--copy-supporting-copy-size": canvas.format === "landscape" ? "36px" : "",
@@ -225,11 +230,11 @@ test("individual template text overrides do not affect another canvas and invali
   const template = data.templates.find((item) => item.id === "photo-card")
   const render = (canvas) => renderer.renderCanvas({
     canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
-    content: { ...data.initialContent, headline: "Headline", body: "Partner details" },
+    content: { ...data.initialContent, headline: "Headline", body: "Partner details", cta: "Learn more at mosaicco.com" },
     format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, isCurrent: () => true,
   })
   const customized = createCanvas()
-  customized.properties = { "--copy-headline-size": "80px", "--copy-headline-color": "tomato", "--copy-headline-y-offset": "20px", "--copy-headline-font-family": '"Open Sans:Medium"', "--copy-headline-font-weight": "500" }
+  customized.properties = { "--copy-headline-size": "80px", "--copy-headline-color": "tomato", "--copy-headline-y-offset": "20px", "--copy-headline-font-family": '"Open Sans:Medium"', "--copy-headline-font-weight": "500", "--copy-supporting-copy-color": "yellow", "--copy-call-to-action-color": "black", "--photo-card-color": "#334455", "--photo-card-cta-color": "orange", "--photo-card-height": "40%" }
   const standard = createCanvas()
   await render(customized)
   await render(standard)
@@ -239,9 +244,98 @@ test("individual template text overrides do not affect another canvas and invali
   assert.match(headline(customized).font, /500 80px "Open Sans:Medium"/)
   assert.ok(fontLoads.includes('500 16px "Open Sans:Medium"'))
   assert.equal(headline(customized).args[2], headline(standard).args[2] + 20)
-  assert.match(headline(standard).font, /64px/)
+  const body = customized.context.calls.find((call) => call.type === "text" && call.args[0] === "Partner details")
+  const cta = customized.context.calls.find((call) => call.type === "fill" && call.color === "orange")
+  const headlineGap = body.args[2] - (headline(customized).args[2] + 80 * 1.2)
+  const bodyGap = cta.args[1] - (body.args[2] + 36 * 48 / 36)
+  assert.ok(Math.abs(headlineGap - bodyGap) < .001)
+  assert.equal(body.color, "yellow")
+  const card = customized.context.calls.find((call) => call.type === "fill" && call.color === "#334455")
+  assert.equal(card.args[3], data.formatMeta.portrait.height * .4)
+  assert.equal(customized.context.calls.find((call) => call.type === "fill" && call.color === "orange") !== undefined, true)
+  assert.equal(customized.context.calls.find((call) => call.type === "text" && call.args[0] === "Learn more at mosaicco.com").color, "black")
+  assert.match(headline(standard).font, /96px/)
   customized.properties["--copy-headline-size"] = "large"
   await assert.rejects(render(customized), /Invalid --copy-headline-size/)
+})
+
+test("photo card scales two- and three-line headlines to fill its headline area", async () => {
+  const template = data.templates.find((item) => item.id === "photo-card")
+  const render = async (headline) => {
+    const canvas = createCanvas()
+    await renderer.renderCanvas({
+      canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+      content: { ...data.initialContent, headline, body: "Supporting copy" },
+      format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, isCurrent: () => true,
+    })
+    const title = canvas.context.calls.find((call) => call.type === "text" && call.args[0] === "Line one")
+    const body = canvas.context.calls.find((call) => call.type === "text" && call.args[0] === "Supporting copy")
+    return { title, body }
+  }
+  const twoLines = await render("Line one\nLine two")
+  const threeLines = await render("Line one\nLine two\nLine three")
+  const fontSize = (title) => Number(title.font.match(/([\d.]+)px/)[1])
+  const cardHeight = data.formatMeta.portrait.height * .36
+  const headlineArea = cardHeight * .4
+  assert.ok(fontSize(twoLines.title) > fontSize(threeLines.title))
+  assert.ok(fontSize(twoLines.title) * 1.2 * 2 <= headlineArea)
+  assert.ok(fontSize(twoLines.title) * 1.2 * 2 >= headlineArea * .97)
+  assert.ok(fontSize(threeLines.title) * 1.2 * 3 <= headlineArea)
+  assert.ok(fontSize(threeLines.title) * 1.2 * 3 >= headlineArea * .97)
+  assert.ok(twoLines.body.args[2] > twoLines.title.args[2])
+  assert.ok(threeLines.body.args[2] > threeLines.title.args[2])
+})
+
+test("photo card scales supporting copy to its available space", async () => {
+  const template = data.templates.find((item) => item.id === "photo-card")
+  const render = async (body) => {
+    const canvas = createCanvas()
+    canvas.properties = { "--copy-headline-size": "80px", "--copy-headline-min-size": "52px", "--copy-headline-line-height": "1.2", "--copy-supporting-copy-size": "40px", "--copy-supporting-copy-min-size": "28px", "--copy-supporting-copy-line-height": "1" }
+    const warnings = await renderer.renderCanvas({
+      canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+      content: { ...data.initialContent, headline: "A clear\nheadline", body },
+      format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, isCurrent: () => true,
+    })
+    const bodyStart = canvas.context.calls.find((call) => call.type === "text" && call.args[0].includes("Supporting"))
+    const cta = canvas.context.calls.find((call) => call.type === "fill" && call.color === "#d9de90")
+    const bodyLines = canvas.context.calls.filter((call) => call.type === "text" && call.args[1] === bodyStart.args[1] && call.args[2] >= bodyStart.args[2] && call.args[2] < cta.args[1])
+    const headlineLines = canvas.context.calls.filter((call) => call.type === "text" && ["A clear", "headline"].includes(call.args[0]))
+    return { warnings, bodyLines, headlineLines, ctaTop: cta.args[1] }
+  }
+  const shortCopy = await render("Supporting copy")
+  const wrappingCopy = await render("Supporting copy ".repeat(8))
+  const fontSize = (call) => Number(call.font.match(/([\d.]+)px/)[1])
+  const gapAfterHeadline = ({ headlineLines, bodyLines }) => bodyLines[0].args[2] - (headlineLines.at(-1).args[2] + fontSize(headlineLines.at(-1)) * 1.2)
+  const gapAfterBody = ({ bodyLines, ctaTop }) => ctaTop - (bodyLines.at(-1).args[2] + fontSize(bodyLines.at(-1)))
+  assert.equal(shortCopy.warnings.length, 0)
+  assert.equal(wrappingCopy.warnings.length, 0)
+  assert.equal(shortCopy.bodyLines.length, 1)
+  assert.ok(wrappingCopy.bodyLines.length > shortCopy.bodyLines.length)
+  assert.ok(fontSize(shortCopy.bodyLines[0]) > fontSize(wrappingCopy.bodyLines[0]))
+  assert.ok(fontSize(shortCopy.bodyLines[0]) <= 48)
+  assert.ok(fontSize(wrappingCopy.bodyLines[0]) >= 28)
+  assert.ok(Math.abs(gapAfterHeadline(shortCopy) - gapAfterBody(shortCopy)) < .001)
+  assert.ok(Math.abs(gapAfterHeadline(wrappingCopy) - gapAfterBody(wrappingCopy)) < .001)
+})
+
+test("photo card hugs headline and CTA when supporting copy is blank", async () => {
+  const template = data.templates.find((item) => item.id === "photo-card")
+  const canvas = createCanvas()
+  const warnings = await renderer.renderCanvas({
+    canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+    content: { ...data.initialContent, headline: "A clear\nheadline", body: "", cta: "Learn more at mosaicco.com" },
+    format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, isCurrent: () => true,
+  })
+  const card = canvas.context.calls.find((call) => call.type === "fill" && call.color === "#80b22f")
+  const cta = canvas.context.calls.find((call) => call.type === "fill" && call.color === "#d9de90")
+  const headlineLines = canvas.context.calls.filter((call) => call.type === "text" && ["A clear", "headline"].includes(call.args[0]))
+  const body = canvas.context.calls.find((call) => call.type === "text" && call.args[0].includes("Supporting"))
+  assert.equal(warnings.length, 0)
+  assert.equal(body, undefined)
+  assert.equal(headlineLines.length, 2)
+  assert.equal(cta.args[1] + cta.args[3], card.args[1] + card.args[3] - 36 * data.formatMeta.portrait.width / 1080)
+  const headlineFontSize = Number(headlineLines[0].font.match(/([\d.]+)px/)[1])
+  assert.ok(Math.abs(cta.args[1] - (headlineLines[1].args[2] + headlineFontSize * 1.2) - 12 * data.formatMeta.portrait.height / 1350) < .001)
 })
 
 test("partner headline uses independent text-led CSS controls", async () => {
@@ -276,6 +370,23 @@ test("partner headline uses independent text-led CSS controls", async () => {
   }
 })
 
+test("photo partner renders optional location and date in at most two lines below the headline", async () => {
+  const template = data.templates.find((item) => item.id === "photo-partner")
+  const canvas = createCanvas()
+  const warnings = await renderer.renderCanvas({
+    canvas, activeSlide: 0, carouselSlides: data.createCarouselSlides(),
+    content: { ...data.initialContent, headline: "Partner impact", locationDate: "Saskatoon, SK · June 2027\nCommunity opening" },
+    format: "portrait", meta: data.formatMeta.portrait, statementBackground: data.statementBackgrounds[0], template, partnerLogoPlacement: "bottom-band", isCurrent: () => true,
+  })
+  const headline = canvas.context.calls.find((call) => call.type === "text" && call.args[0] === "Partner impact")
+  const details = canvas.context.calls.filter((call) => call.type === "text" && ["Saskatoon, SK · June 2027", "Community opening"].includes(call.args[0]))
+  assert.equal(warnings.length, 0)
+  assert.equal(details.length, 2)
+  assert.ok(details[0].args[2] > headline.args[2])
+  assert.equal(details[1].args[2] - details[0].args[2], 40 * 1.2)
+  assert.ok(details[1].args[2] < data.formatMeta.portrait.height * .86)
+})
+
 test("the CSS text bridge renders every existing template", async () => {
   for (const template of data.templates) {
     const slides = data.createCarouselSlides()
@@ -308,7 +419,7 @@ test("available templates have usable default portrait previews", async () => {
 
 test("top-right partner logos have no background and retain their layout without distortion", async () => {
   const template = data.templates.find((item) => item.id === "photo-partner")
-  assert.deepEqual(Array.from(template.fields), ["headline", "image"])
+  assert.deepEqual(Array.from(template.fields), ["headline", "locationDate", "image"])
   const allLogos = Array.from({ length: 4 }, (_, index) => ({
     name: `Logo ${index + 1}`,
     src: `partner-logo-${index === 0 ? "tall" : index}`,

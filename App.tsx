@@ -201,11 +201,13 @@ function App() {
                   </div>
                 )}
                 <div className="field-group"><p>Replace content</p>
-                  {activeFields.map((field) => field === "image" ? (
-                    <div className="image-field" key={field}><span>Approved image</span><button onClick={() => fileRef.current?.click()}><Icon name="image" size={16} /> Replace image</button><input ref={fileRef} hidden type="file" accept="image/*" onChange={uploadImage} />{imageError && <small className="error">{imageError}</small>}</div>
-                  ) : (
-                    <label className="editor-field" key={field}><span><b>{field === "body" ? "Supporting copy" : field.charAt(0).toUpperCase() + field.slice(1)}</b><small>{template.id === "photo-body" && (field === "eyebrow" || field === "body") ? "Optional · Leave blank to omit" : "Fits automatically"}</small></span>{field === "body" ? <textarea rows={4} value={activeContent[field]} onChange={(event) => update(field, event.target.value)} /> : <input value={activeContent[field]} onChange={(event) => update(field, event.target.value)} />}</label>
-                  ))}
+                  {activeFields.map((field) => {
+                    if (field === "image") return <div className="image-field" key={field}><span>Approved image</span><button onClick={() => fileRef.current?.click()}><Icon name="image" size={16} /> Replace image</button><input ref={fileRef} hidden type="file" accept="image/*" onChange={uploadImage} />{imageError && <small className="error">{imageError}</small>}</div>
+                    const isLocationDate = field === "locationDate"
+                    const label = field === "body" ? "Supporting copy" : isLocationDate ? "Location and date" : field.charAt(0).toUpperCase() + field.slice(1)
+                    const isOptional = isLocationDate || template.id === "photo-body" && (field === "eyebrow" || field === "body")
+                    return <label className="editor-field" key={field}><span><b>{label}</b><small>{isLocationDate ? "Optional · Up to 2 lines" : isOptional ? "Optional · Leave blank to omit" : "Fits automatically"}</small></span>{field === "body" || isLocationDate ? <textarea rows={isLocationDate ? 2 : 4} value={activeContent[field]} onChange={(event) => update(field, event.target.value)} /> : <input value={activeContent[field]} onChange={(event) => update(field, event.target.value)} />}</label>
+                  })}
                   {template.id === "photo-partner" && (
                     <div className="partner-logos">
                       <div className="partner-logos-heading"><strong>Partner logos</strong><span>{partnerLogos.length} / {maxPartnerLogos}</span></div>

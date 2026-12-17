@@ -14,6 +14,7 @@ export type Content = {
   eyebrow: string
   headline: string
   body: string
+  locationDate: string
   cta: string
   stat: string
   source: string
@@ -116,8 +117,8 @@ export const templates: Template[] = [
     id: "photo-partner", category: "photo", name: "Photo + partner co-brand",
     useFor: "Partnerships and sponsorship impact stories.",
     kind: "photo", formats: ["portrait"],
-    fields: ["headline", "image"],
-    defaults: { headline: "Headline about the partnership or impact", image: asset("photo-partner.jpg") },
+    fields: ["headline", "locationDate", "image"],
+    defaults: { headline: "Headline about the partnership or impact", locationDate: "", image: asset("photo-partner.jpg") },
   },
   {
     id: "photo-card", category: "photo", name: "Photo + colour card + CTA",
@@ -239,6 +240,7 @@ export const initialContent: Content = {
   eyebrow: "Mosaic update",
   headline: "Helping the world grow the food it needs.",
   body: "From mine to field, our work supports growers and nourishes communities.",
+  locationDate: "",
   cta: "Learn more",
   stat: "XX%",
   source: "Source: add source and year",
